@@ -6,12 +6,10 @@ from __future__ import annotations
 
 import ipaddress
 import logging
-from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
 from dataclasses import dataclass
 
 from agents_common.service_gate import EXEMPT_PATHS, ServiceTokenGate
-from fastapi import FastAPI, Request
+from fastapi import APIRouter, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from psycopg_pool import AsyncConnectionPool
@@ -112,21 +110,13 @@ def session_id(request: Request) -> str:
     return value
 
 
-def create_web_app(settings: Settings, pool: AsyncConnectionPool) -> ASGIApp:
+def create_web_app(settings: Settings, pool: AsyncConnectionPool, router: APIRouter) -> ASGIApp:
     app = base_app(settings, pool, "agents-openwebui-connector web")
+    app.include_router(router)
     return SourceAllowlist(app, settings.api_networks())
 
 
-def create_service_app(settings: Settings, pool: AsyncConnectionPool) -> ASGIApp:
+def create_service_app(settings: Settings, pool: AsyncConnectionPool, router: APIRouter) -> ASGIApp:
     app = base_app(settings, pool, "agents-openwebui-connector service")
+    app.include_router(router)
     return ServiceTokenGate(app, [settings.relay_token.get_secret_value()])
-
-
-@asynccontextmanager
-async def build_listeners(
-    settings: Settings, pool: AsyncConnectionPool
-) -> AsyncIterator[list[Listener]]:
-    yield [
-        Listener(create_web_app(settings, pool), settings.http_port),
-        Listener(create_service_app(settings, pool), settings.service_port),
-    ]

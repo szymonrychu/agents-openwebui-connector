@@ -23,6 +23,7 @@ openwebui-connector = "agents_openwebui_connector.cli:main"
 [dependency-groups]
 dev = [
     "agents-common[testing] @ git+https://github.com/szymonrychu/agents-common@v1.0.0",
+    "aiohttp",
     "pytest",
     "pytest-asyncio",
     "ruff",
