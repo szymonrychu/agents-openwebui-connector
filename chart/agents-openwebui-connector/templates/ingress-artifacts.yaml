@@ -1,0 +1,32 @@
+{{- if .Values.artifactsIngress.enabled -}}
+{{- $fullName := include "agents-openwebui-connector.fullname" . -}}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ $fullName }}-artifacts
+  labels:
+    {{- include "agents-openwebui-connector.labels" . | nindent 4 }}
+  {{- with .Values.artifactsIngress.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  {{- with .Values.artifactsIngress.className }}
+  ingressClassName: {{ . | quote }}
+  {{- end }}
+  {{- with .Values.artifactsIngress.tls }}
+  tls:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  rules:
+    - host: {{ .Values.artifactsIngress.host | quote }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ $fullName }}-artifacts
+                port:
+                  name: http
+{{- end }}

@@ -1,0 +1,6 @@
+apiVersion: v2
+name: agents-openwebui-connector
+description: Open WebUI App bridging one channel per agent session (web, service, app and artifacts listeners in one pod)
+type: application
+version: 0.1.0
+appVersion: "0.1.0"

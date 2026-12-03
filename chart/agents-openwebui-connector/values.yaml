@@ -1,0 +1,125 @@
+image:
+  repository: harbor.szymonrichert.pl/containers/agents-openwebui-connector
+  # Defaults to the chart appVersion (the short sha CI sets when it packages the chart).
+  tag: ""
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+# Postgres is required; there is no in-chart database (agents-helmfile deploys it).
+# Set exactly one of url and existingSecret; existingSecretKey names the key holding the DSN.
+postgres:
+  url: ""
+  existingSecret: ""
+  existingSecretKey: uri
+
+# The orchestrator that receives the users' messages. url is required; set exactly one of token
+# and existingSecret.
+orchestrator:
+  url: ""
+  token: ""
+  existingSecret: ""
+  existingSecretKey: token
+
+# Bearer token of the service listener (the orchestrator relay sends it).
+relayToken: ""
+relayExistingSecret: ""
+relayExistingSecretKey: token
+
+# Open WebUI. url: base the connector calls (REST); publicUrl: base of the channel links users
+# open. botToken: sk- key of the bot service user. adminToken: admin key used only for the
+# idempotent App registration at startup (empty: register by hand, see the README).
+webui:
+  url: ""
+  publicUrl: ""
+  botToken: ""
+  adminToken: ""
+  existingSecret: ""
+  botTokenKey: bot-token
+  adminTokenKey: admin-token
+
+# The App. url: where Open WebUI dials the app listener (in-cluster http needs the origin in
+# APP_ALLOWED_PRIVATE_ORIGINS of Open WebUI). apiKey: shared secret Open WebUI presents.
+# signingKey: Ed25519 private key PEM (the identity of the App).
+app:
+  url: ""
+  slug: agents
+  name: Agents
+  apiKey: ""
+  signingKey: ""
+  existingSecret: ""
+  apiKeyKey: api-key
+  signingKeyKey: signing-key
+
+# Public origin of the artifact bundles (capability URLs under /a/<token>/...).
+artifacts:
+  baseUrl: ""
+
+# Source CIDRs allowed on the web listener (the oauth2-proxy sidecar reaches it on loopback).
+allowedCidrs:
+  - 127.0.0.1/32
+
+# Extra OWUI_* settings; keys must start with OWUI_.
+env: {}
+
+# One pod, one replica (Recreate): Open WebUI keeps a single socket to the app listener.
+ports:
+  web: 8000
+  service: 8002
+  app: 8004
+  artifacts: 8005
+podAnnotations: {}
+podLabels: {}
+resources:
+  requests: {cpu: 50m, memory: 128Mi}
+  limits: {memory: 512Mi}
+terminationGracePeriodSeconds: 30
+
+service:
+  type: ClusterIP
+  port: 80
+
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  runAsGroup: 1000
+  fsGroup: 1000
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+      - ALL
+
+# The web listener is routed under /openwebui on the shared host (the service, app listeners
+# stay in the cluster). The artifacts listener has its own ingress on its own host.
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  hosts:
+    - host: lab.szymonrichert.pl
+      paths:
+        - path: /openwebui
+          pathType: Prefix
+  tls: []
+artifactsIngress:
+  enabled: false
+  className: ""
+  annotations: {}
+  host: artifacts.szymonrichert.pl
+  tls: []
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
