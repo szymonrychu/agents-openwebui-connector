@@ -18,10 +18,15 @@ HEADERS = {
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "no-referrer",
     "Cache-Control": "private, max-age=300",
-    # Inline and same-origin scripts and nested frames work; fetches, XHR and sockets are
-    # limited to this origin; any page may frame a bundle (the channel link opens a tab).
+    # Inline scripts plus https CDN scripts, styles, images, fonts and media work; frames are
+    # same-origin or https; fetches, XHR and sockets are limited to this origin; any page may
+    # frame a bundle (the channel link opens a tab).
     "Content-Security-Policy": (
         "default-src 'self' 'unsafe-inline' 'unsafe-eval' data: blob:; "
+        "script-src 'self' 'unsafe-inline' 'unsafe-eval' data: blob: https:; "
+        "style-src 'self' 'unsafe-inline' data: blob: https:; "
+        "img-src 'self' data: blob: https:; font-src 'self' data: blob: https:; "
+        "media-src 'self' data: blob: https:; frame-src 'self' data: blob: https:; "
         "connect-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors *"
     ),
 }

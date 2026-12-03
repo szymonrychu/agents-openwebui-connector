@@ -32,3 +32,4 @@ Lessons that outlive a session. Newest first.
 - A connect without a token never overwrites a stored identity (refused); re-enrolling the App needs `DELETE FROM app_state` first.
 - Known MVP limit: inbound polling reads only the newest 50 top-level messages per channel with no cursor (a backlog over 50 while events fail is lost), thread replies are never polled, and the `inbound` table has no retention.
 - Known MVP limit: bridge update/buttons find a message only among the newest 500 of the channel; older own messages answer 404. No per-session artifact quota or version GC either.
+- 2026-12-03: Artifact CSP now lets script, style, img, font, media and frames load from https: (user-designed web UIs need CDN assets); connect-src and form-action stay 'self'. Why: bundles are UIs with third-party libraries. Artifact JS never sees HttpOnly cookies of sibling hosts, and cross-origin fetch/XHR/WebSocket stays blocked.

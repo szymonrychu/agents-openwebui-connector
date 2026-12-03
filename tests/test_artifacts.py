@@ -135,6 +135,9 @@ async def test_artifact_responses_carry_a_csp_that_keeps_scripts_and_blocks_cros
     csp = (await s.artifacts.get(path_of(up["url"]))).headers["content-security-policy"]
     assert "connect-src 'self'" in csp and "frame-ancestors *" in csp
     assert "'unsafe-inline'" in csp and "default-src 'self'" in csp
+    for d in ("script-src", "style-src", "img-src", "font-src", "media-src", "frame-src"):
+        assert any(x.strip().startswith(d) and " https:" in x for x in csp.split(";"))
+    assert "form-action 'self'" in csp
 
 
 async def test_a_huge_version_is_refused_not_a_server_error(stack):
