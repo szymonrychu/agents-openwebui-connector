@@ -27,6 +27,8 @@ class _Server(uvicorn.Server):
 
 
 def _server(settings: Settings, listener: Listener) -> _Server:
+    # The artifacts listener carries the capability token in the request path: no access log.
+    quiet = listener.port == settings.artifacts_port
     return _Server(
         uvicorn.Config(
             listener.app,
@@ -34,6 +36,7 @@ def _server(settings: Settings, listener: Listener) -> _Server:
             port=listener.port,
             log_level=settings.log_level.lower(),
             timeout_graceful_shutdown=int(settings.shutdown_grace_seconds),
+            access_log=not quiet,
             proxy_headers=False,  # the allowlist must see the socket peer, never X-Forwarded-For
         )
     )

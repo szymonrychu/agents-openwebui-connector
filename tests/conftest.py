@@ -13,6 +13,8 @@ from psycopg_pool import AsyncConnectionPool
 
 from agents_openwebui_connector.settings import Settings
 
+pytest_plugins = ["stack"]
+
 PACKAGE = "agents_openwebui_connector"
 RELAY_TOKEN = "relay-secret"
 API_KEY = "app-api-key"

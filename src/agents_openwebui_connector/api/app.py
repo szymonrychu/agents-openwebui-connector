@@ -4,8 +4,10 @@ shape and probes."""
 
 from __future__ import annotations
 
+import contextlib
 import ipaddress
 import logging
+import uuid
 from dataclasses import dataclass
 
 from agents_common.service_gate import EXEMPT_PATHS, ServiceTokenGate
@@ -64,6 +66,57 @@ class SourceAllowlist:
         await response(scope, receive, send)
 
 
+UPLOAD_PATHS = ("/openwebui/v1/artifact", "/openwebui/v1/attach")
+
+
+class _TooLarge(Exception):
+    pass
+
+
+class BodyLimit:
+    """413 for an upload body over `limit` bytes, judged on Content-Length and again on the
+    bytes actually read, before the JSON is parsed. Only the upload paths are limited."""
+
+    def __init__(self, app: ASGIApp, limit: int, paths: tuple[str, ...] = UPLOAD_PATHS) -> None:
+        self.app = app
+        self.limit = limit
+        self.paths = paths
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http" or scope.get("path") not in self.paths:
+            await self.app(scope, receive, send)
+            return
+        declared = dict(scope["headers"]).get(b"content-length", b"")
+        if declared.isdigit() and int(declared) > self.limit:
+            await self._refuse(scope, receive, send)
+            return
+        seen = 0
+        exceeded = False
+
+        async def counted() -> dict:
+            nonlocal seen, exceeded
+            message = await receive()
+            seen += len(message.get("body", b""))
+            if seen > self.limit:
+                exceeded = True
+                raise _TooLarge
+            return message
+
+        async def guarded(message: dict) -> None:
+            # The framework turns the aborted read into its own 4xx: swap in the 413.
+            if not exceeded:
+                await send(message)
+
+        with contextlib.suppress(_TooLarge):
+            await self.app(scope, counted, guarded)
+        if exceeded:
+            await self._refuse(scope, receive, send)
+
+    async def _refuse(self, scope: Scope, receive: Receive, send: Send) -> None:
+        response = error_response(413, "too_large", f"request body over {self.limit} bytes")
+        await response(scope, receive, send)
+
+
 def base_app(settings: Settings, pool: AsyncConnectionPool, title: str) -> FastAPI:
     app = FastAPI(title=title, docs_url=None, redoc_url=None, openapi_url=None)
     app.state.settings = settings
@@ -107,7 +160,10 @@ def session_id(request: Request) -> str:
     value = request.headers.get(SESSION_HEADER, "").strip()
     if not value:
         raise ApiError(400, "actor_required", f"{SESSION_HEADER} header is required")
-    return value
+    try:
+        return str(uuid.UUID(value))
+    except ValueError:
+        raise ApiError(400, "invalid_actor", f"{SESSION_HEADER} must be a session UUID") from None
 
 
 def create_web_app(settings: Settings, pool: AsyncConnectionPool, router: APIRouter) -> ASGIApp:
@@ -119,4 +175,5 @@ def create_web_app(settings: Settings, pool: AsyncConnectionPool, router: APIRou
 def create_service_app(settings: Settings, pool: AsyncConnectionPool, router: APIRouter) -> ASGIApp:
     app = base_app(settings, pool, "agents-openwebui-connector service")
     app.include_router(router)
-    return ServiceTokenGate(app, [settings.relay_token.get_secret_value()])
+    gated = ServiceTokenGate(app, [settings.relay_token.get_secret_value()])
+    return BodyLimit(gated, settings.max_request_bytes)

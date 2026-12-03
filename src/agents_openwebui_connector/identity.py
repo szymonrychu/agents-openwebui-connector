@@ -71,18 +71,18 @@ def proof(settings: Settings, challenge: str, app_id: str, installation: Install
 async def installation_for(
     pool: AsyncConnectionPool, presented_token: str | None
 ) -> Installation | None:
-    """The persisted installation. No presented token means a first connect (or a re-enrolment):
-    a fresh identity is stored. A presented token must equal the stored one, else None."""
+    """The persisted installation. No presented token means a first connect: a fresh identity is
+    stored, but a stored one is never overwritten (None, so the connect is refused; clear
+    app_state to re-enrol). A presented token must equal the stored one, else None."""
     async with pool.connection() as conn:
         if presented_token is None:
             fresh = Installation(str(uuid.uuid4()), secrets.token_urlsafe(48))
-            await conn.execute(
+            cur = await conn.execute(
                 "INSERT INTO app_state (id, installation_id, connection_token) VALUES (1, %s, %s) "
-                "ON CONFLICT (id) DO UPDATE SET installation_id = EXCLUDED.installation_id, "
-                "connection_token = EXCLUDED.connection_token",
+                "ON CONFLICT (id) DO NOTHING",
                 (fresh.installation_id, fresh.connection_token),
             )
-            return fresh
+            return fresh if cur.rowcount == 1 else None
         cur = await conn.execute(
             "SELECT installation_id::text, connection_token FROM app_state WHERE id = 1"
         )
