@@ -1,0 +1,63 @@
+[project]
+name = "agents-openwebui-connector"
+version = "0.1.0"
+description = "Open WebUI App that bridges one channel per agent session"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "agents-common @ git+https://github.com/szymonrychu/agents-common@v1.0.0",
+    "fastapi",
+    "uvicorn[standard]",
+    "httpx",
+    "psycopg[binary,pool]",
+    "pydantic",
+    "pydantic-settings",
+    "python-socketio==5.16.2",
+    "PyJWT[crypto]==2.13.0",
+    "cryptography",
+]
+
+[project.scripts]
+openwebui-connector = "agents_openwebui_connector.cli:main"
+
+[dependency-groups]
+dev = [
+    "agents-common[testing] @ git+https://github.com/szymonrychu/agents-common@v1.0.0",
+    "pytest",
+    "pytest-asyncio",
+    "ruff",
+]
+
+[tool.hatch.metadata]
+allow-direct-references = true
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/agents_openwebui_connector"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src", "tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+addopts = "-q --strict-markers"
+markers = [
+    "unit: fast tests with no external services",
+    "integration: tests that need a real service such as Postgres",
+    "e2e: end-to-end tests across services",
+    "live: tests that need a live external system",
+    "critical: guards a user-visible flow, data integrity or security; the fast lane",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+extend-select = ["C90", "PLR0911", "PLR0912", "PLR0915", "RET", "ERA"]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
