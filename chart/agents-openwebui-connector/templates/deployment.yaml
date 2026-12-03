@@ -68,11 +68,11 @@ spec:
           livenessProbe:
             httpGet:
               path: /healthz
-              port: web
+              port: {{ .Values.ports.web }}
           readinessProbe:
             httpGet:
               path: /readyz
-              port: web
+              port: {{ .Values.ports.web }}
           {{- with .Values.resources }}
           resources:
             {{- toYaml . | nindent 12 }}
