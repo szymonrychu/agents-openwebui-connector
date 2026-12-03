@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Annotated
 
+from agents_common.orchestrator import OrchestratorClient
 from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -18,6 +19,7 @@ from agents_openwebui_connector.artifacts import (
     decode,
 )
 from agents_openwebui_connector.bridge import Bridge
+from agents_openwebui_connector.enabled import require_enabled
 
 PREFIX = "/openwebui/v1"
 
@@ -132,7 +134,7 @@ def add_artifact_routes(
 
 
 def build_service_router(
-    bridge: Bridge, store: ArtifactStore, artifacts_base_url: str
+    bridge: Bridge, store: ArtifactStore, artifacts_base_url: str, orchestrator: OrchestratorClient
 ) -> APIRouter:
     router = APIRouter(prefix=PREFIX)
 
@@ -165,6 +167,7 @@ def build_service_router(
 
     @router.post("/channel")
     async def channel(session: str = Depends(who)) -> dict:
+        await require_enabled(orchestrator, session)
         channel_id = await bridge.ensure_channel(session)
         return {"channel_id": channel_id, "url": bridge.channel_url(channel_id)}
 

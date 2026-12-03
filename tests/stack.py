@@ -50,9 +50,12 @@ async def stack(settings, pool):
         await s.owui.ready(client)
         preset = s.fake_orch.add_preset("p", is_default=True)
         s.session = str((await s.orch.create_session(preset.id, "chat")).id)
+        s.fake_orch.sessions[s.session]["openwebui"] = "on_top"
         s.service = await client_for(
             create_service_app(
-                settings, pool, build_service_router(s.bridge, s.store, settings.artifacts_base_url)
+                settings,
+                pool,
+                build_service_router(s.bridge, s.store, settings.artifacts_base_url, s.orch),
             ),
             headers={**AUTH, "X-Orch-Session": s.session},
         )

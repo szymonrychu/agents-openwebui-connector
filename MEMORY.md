@@ -33,3 +33,9 @@ Lessons that outlive a session. Newest first.
 - Known MVP limit: inbound polling reads only the newest 50 top-level messages per channel with no cursor (a backlog over 50 while events fail is lost), thread replies are never polled, and the `inbound` table has no retention.
 - Known MVP limit: bridge update/buttons find a message only among the newest 500 of the channel; older own messages answer 404. No per-session artifact quota or version GC either.
 - 2026-12-03: Artifact CSP now lets script, style, img, font, media and frames load from https: (user-designed web UIs need CDN assets); connect-src and form-action stay 'self'. Why: bundles are UIs with third-party libraries. Artifact JS never sees HttpOnly cookies of sibling hosts, and cross-origin fetch/XHR/WebSocket stays blocked.
+
+## 2026-12-03 - per-session enabled check (S-214)
+
+- The web `GET /openwebui/api/sessions/{id}/channel` and the service `POST /openwebui/v1/channel` (ensure) answer 403 `openwebui_not_enabled` when the orchestrator SessionView has `openwebui` null (set: "on_top" or "instead", orchestrator PR 216). It replaces the earlier "pending" note above. The check reuses the session-exists GET (404 unknown, 503 orchestrator down) in `enabled.py`.
+- agents-common v1.0.0 `Session` drops the `openwebui` field (extra=ignore), so `enabled.py` reads the raw view through the client's `_request`. Replace it with a typed field once agents-common exposes it.
+- Only channel creation is gated: post/read/buttons/artifact on an existing channel are not re-checked (a channel exists only for enabled sessions).

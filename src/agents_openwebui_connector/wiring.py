@@ -65,7 +65,7 @@ async def build_listeners(
     if settings.admin_token.get_secret_value():
         tasks.append(asyncio.create_task(register_forever(rest, stop)))
     store = ArtifactStore(pool, settings.max_bundle_bytes)
-    service_router = build_service_router(bridge, store, settings.artifacts_base_url)
+    service_router = build_service_router(bridge, store, settings.artifacts_base_url, orchestrator)
     artifacts_app = base_app(settings, pool, "agents-openwebui-connector artifacts")
     artifacts_app.include_router(build_artifacts_router(store))
     app_listener = base_app(settings, pool, "agents-openwebui-connector app")

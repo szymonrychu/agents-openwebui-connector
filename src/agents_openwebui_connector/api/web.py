@@ -4,11 +4,12 @@ from __future__ import annotations
 
 import uuid
 
-from agents_common.orchestrator import NotFound, OrchestratorClient, OrchestratorUnavailable
+from agents_common.orchestrator import OrchestratorClient
 from fastapi import APIRouter, Request
 
 from agents_openwebui_connector.api.errors import ApiError
 from agents_openwebui_connector.bridge import Bridge
+from agents_openwebui_connector.enabled import require_enabled
 
 EMAIL_HEADER = "X-Forwarded-Email"
 
@@ -25,12 +26,7 @@ def build_web_router(bridge: Bridge, orchestrator: OrchestratorClient) -> APIRou
             session = str(uuid.UUID(session))
         except ValueError:
             raise ApiError(404, "not_found", "unknown session") from None
-        try:
-            await orchestrator.get_session(session)
-        except NotFound:
-            raise ApiError(404, "not_found", "unknown session") from None
-        except OrchestratorUnavailable:
-            raise ApiError(503, "upstream_unavailable", "the orchestrator is unreachable") from None
+        await require_enabled(orchestrator, session)
         channel_id = await bridge.ensure_channel(session, email)
         return {"url": bridge.channel_url(channel_id)}
 
