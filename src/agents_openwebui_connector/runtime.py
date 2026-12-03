@@ -11,8 +11,9 @@ import uvicorn
 from agents_common.db import open_pool
 from agents_common.runtime import run_service
 
-from agents_openwebui_connector.api.app import Listener, build_listeners
+from agents_openwebui_connector.api.app import Listener
 from agents_openwebui_connector.settings import Settings
+from agents_openwebui_connector.wiring import build_listeners
 
 LOG_FORMAT = "%(asctime)s %(levelname)s %(name)s %(message)s"
 
