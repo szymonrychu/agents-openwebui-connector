@@ -104,7 +104,7 @@ async def test_service_routes_need_the_relay_token_and_a_session(stack):
         create_service_app(
             s.settings,
             s.pool,
-            build_service_router(s.bridge, s.store, s.settings.artifacts_base_url),
+            build_service_router(s.bridge, s.store, s.settings.artifacts_base_url, s.orch),
         )
     )
     async with bare:
@@ -165,3 +165,29 @@ async def test_registration_creates_the_app_once_and_connects_it(stack):
     assert await s.rest.register_app() == "app-id-1"
     assert s.owui.calls.count("POST /api/v1/apps") == 1
     assert s.owui.calls.count("POST /api/v1/apps/app-id-1/connect") == 1
+
+
+@pytest.mark.parametrize("value", [None, "instead"])
+async def test_channel_is_refused_unless_the_session_has_openwebui_set(stack, value):
+    s = stack
+    s.fake_orch.sessions[s.session]["openwebui"] = value
+    web = await s.web.get(
+        f"/openwebui/api/sessions/{s.session}/channel",
+        headers={"X-Forwarded-Email": "alice@example.test"},
+    )
+    service = await s.service.post(f"{PREFIX}/channel")
+    if value is None:
+        for resp in (web, service):
+            assert resp.status_code == 403
+            assert resp.json()["error"]["code"] == "openwebui_not_enabled"
+        assert s.owui.channels == {}
+    else:
+        assert web.status_code == 200
+        assert service.status_code == 200
+
+
+async def test_service_channel_of_an_unknown_session_is_404(stack):
+    s = stack
+    s.fake_orch.remove_session(s.session)
+    resp = await s.service.post(f"{PREFIX}/channel")
+    assert resp.status_code == 404
