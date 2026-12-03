@@ -4,6 +4,7 @@ import httpx
 import pytest
 from agents_common.db.migrate import run_migrations
 from conftest import PACKAGE, RELAY_TOKEN, client_for
+from fastapi import APIRouter
 
 from agents_openwebui_connector.api.app import create_service_app, create_web_app
 from agents_openwebui_connector.cli import EXIT_CONFIG, main
@@ -27,7 +28,7 @@ def test_bad_configuration_exits_78_naming_variables(monkeypatch, capsys):
 
 
 async def test_service_listener_needs_the_relay_token(settings, pool):
-    async with await client_for(create_service_app(settings, pool)) as client:
+    async with await client_for(create_service_app(settings, pool, APIRouter())) as client:
         assert (await client.get("/healthz")).status_code == 200
         assert (await client.get("/anything")).status_code == 401
         ok = await client.get("/anything", headers={"Authorization": f"Bearer {RELAY_TOKEN}"})
@@ -35,7 +36,7 @@ async def test_service_listener_needs_the_relay_token(settings, pool):
 
 
 async def test_web_listener_refuses_a_foreign_peer(settings, pool):
-    app = create_web_app(settings, pool)
+    app = create_web_app(settings, pool, APIRouter())
     transport = httpx.ASGITransport(app=app, client=("10.1.2.3", 5000))
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
         assert (await client.get("/healthz")).status_code == 200
