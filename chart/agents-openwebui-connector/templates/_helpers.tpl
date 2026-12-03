@@ -129,6 +129,7 @@ OWUI_APP_URL: {{ required "agents-openwebui-connector: app.url is required" .Val
 OWUI_APP_SLUG: {{ .Values.app.slug | quote }}
 OWUI_APP_NAME: {{ .Values.app.name | quote }}
 OWUI_ARTIFACTS_BASE_URL: {{ required "agents-openwebui-connector: artifacts.baseUrl is required" .Values.artifacts.baseUrl | quote }}
+OWUI_SHARED_HOSTS: {{ join "," .Values.artifacts.sharedHosts | quote }}
 OWUI_HTTP_PORT: {{ .Values.ports.web | int | toString | quote }}
 OWUI_SERVICE_PORT: {{ .Values.ports.service | int | toString | quote }}
 OWUI_APP_PORT: {{ .Values.ports.app | int | toString | quote }}

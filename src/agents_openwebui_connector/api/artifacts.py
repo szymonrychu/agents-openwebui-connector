@@ -4,18 +4,26 @@ never next to Open WebUI or agents-web (scripts of a bundle must not reach their
 from __future__ import annotations
 
 import posixpath
+from typing import Annotated
 from urllib.parse import quote
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Path
 from fastapi.responses import RedirectResponse, Response
 
 from agents_openwebui_connector.api.errors import ApiError
 from agents_openwebui_connector.artifacts import ENTRY, ArtifactStore
 
+MAX_VERSION = 2**31 - 1
 HEADERS = {
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "no-referrer",
     "Cache-Control": "private, max-age=300",
+    # Inline and same-origin scripts and nested frames work; fetches, XHR and sockets are
+    # limited to this origin; any page may frame a bundle (the channel link opens a tab).
+    "Content-Security-Policy": (
+        "default-src 'self' 'unsafe-inline' 'unsafe-eval' data: blob:; "
+        "connect-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors *"
+    ),
 }
 
 
@@ -27,7 +35,9 @@ def build_artifacts_router(store: ArtifactStore) -> APIRouter:
         return RedirectResponse(f"/a/{quote(token)}/{quote(version)}/", status_code=307)
 
     @router.get("/a/{token}/{version}/{path:path}")
-    async def serve(token: str, version: int, path: str) -> Response:
+    async def serve(
+        token: str, version: Annotated[int, Path(ge=1, le=MAX_VERSION)], path: str
+    ) -> Response:
         path = path or ENTRY
         if path.endswith("/"):
             path += ENTRY

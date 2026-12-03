@@ -41,3 +41,20 @@ async def test_web_listener_refuses_a_foreign_peer(settings, pool):
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
         assert (await client.get("/healthz")).status_code == 200
         assert (await client.get("/openwebui/api/sessions/x/channel")).status_code == 403
+
+
+def test_the_artifacts_host_must_differ_from_the_webui_and_shared_hosts(settings):
+    import pytest as _pytest
+    from pydantic import ValidationError
+
+    from agents_openwebui_connector.settings import Settings
+
+    fields = settings.model_dump()
+    fields.update({k: v.get_secret_value() for k, v in settings if hasattr(v, "get_secret_value")})
+    for override in (
+        {"artifacts_base_url": "https://chat.example.test/x"},
+        {"artifacts_base_url": "http://owui.invalid"},
+        {"shared_hosts": ["artifacts.example.test"]},
+    ):
+        with _pytest.raises(ValidationError, match="OWUI_ARTIFACTS_BASE_URL"):
+            Settings(**{**fields, **override})

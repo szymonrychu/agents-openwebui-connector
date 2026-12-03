@@ -22,6 +22,13 @@ from agents_openwebui_connector.bridge import Bridge
 PREFIX = "/openwebui/v1"
 
 
+_TOKEN = r"[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}"
+ContentType = Annotated[
+    str,
+    Field(max_length=200, pattern=rf"^{_TOKEN}/{_TOKEN}(; ?[A-Za-z0-9_-]+=[A-Za-z0-9._+-]+)*$"),
+]
+
+
 class Strict(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -59,7 +66,7 @@ class FileBody(Strict):
     path: str = Field(max_length=300)
     text: str | None = None
     base64: str | None = None
-    content_type: str | None = Field(None, max_length=100)
+    content_type: ContentType | None = None
 
     def to_file(self) -> File:
         path = clean_path(self.path)
@@ -80,7 +87,7 @@ class AttachBody(Strict):
     name: Annotated[str, Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9._ -]{0,99}$")]
     text: str | None = None
     base64: str | None = None
-    content_type: str | None = Field(None, max_length=100)
+    content_type: ContentType | None = None
     message: str | None = Field(None, max_length=2000)
 
 

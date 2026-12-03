@@ -125,3 +125,75 @@ async def test_an_attachment_is_a_download_link_posted_to_the_channel(stack):
     assert got.headers["content-disposition"].startswith("attachment;")
     assert res["url"] in s.owui.channels["ch-1"][-1]["content"]
     assert s.owui.channels["ch-1"][-1]["content"].startswith("Here")
+
+
+async def test_artifact_responses_carry_a_csp_that_keeps_scripts_and_blocks_cross_origin_fetch(
+    stack,
+):
+    s = stack
+    up = (await s.service.post(f"{PREFIX}/artifact", json={"name": "demo", "files": BUNDLE})).json()
+    csp = (await s.artifacts.get(path_of(up["url"]))).headers["content-security-policy"]
+    assert "connect-src 'self'" in csp and "frame-ancestors *" in csp
+    assert "'unsafe-inline'" in csp and "default-src 'self'" in csp
+
+
+async def test_a_huge_version_is_refused_not_a_server_error(stack):
+    s = stack
+    up = (await s.service.post(f"{PREFIX}/artifact", json={"name": "demo", "files": BUNDLE})).json()
+    token = path_of(up["url"]).split("/")[2]
+    assert (await s.artifacts.get(f"/a/{token}/99999999999/index.html")).status_code == 422
+    assert (await s.artifacts.get(f"/a/{token}/0/index.html")).status_code == 422
+
+
+@pytest.mark.parametrize("content_type", ["text/html\r\nX-Evil: 1", "nonsense", "a/b c", "text/"])
+async def test_a_malformed_content_type_is_refused(stack, content_type):
+    s = stack
+    file = {"path": "index.html", "text": "x", "content_type": content_type}
+    res = await s.service.post(f"{PREFIX}/artifact", json={"name": "d", "files": [file]})
+    assert res.status_code == 422
+    res = await s.service.post(
+        f"{PREFIX}/attach", json={"name": "a.txt", "text": "x", "content_type": content_type}
+    )
+    assert res.status_code == 422
+
+
+async def test_a_valid_content_type_with_parameters_is_kept(stack):
+    s = stack
+    file = {"path": "index.html", "text": "x", "content_type": "text/html; charset=utf-8"}
+    up = (await s.service.post(f"{PREFIX}/artifact", json={"name": "d", "files": [file]})).json()
+    got = await s.artifacts.get(path_of(up["url"]))
+    assert got.headers["content-type"] == "text/html; charset=utf-8"
+
+
+async def test_an_oversized_request_body_is_refused_before_parsing(stack):
+    s = stack
+    limit = s.settings.max_request_bytes
+    junk = b'{"name":"d","files":[],"pad":"' + b"x" * limit + b'"}'
+    for path in ("artifact", "attach"):
+        res = await s.service.post(
+            f"{PREFIX}/{path}", content=junk, headers={"Content-Type": "application/json"}
+        )
+        assert res.status_code == 413
+    ok = await s.service.post(f"{PREFIX}/artifact", json={"name": "d", "files": BUNDLE})
+    assert ok.status_code == 200
+
+
+async def test_a_streamed_oversized_body_without_content_length_is_refused(stack):
+    s = stack
+
+    async def chunks():
+        yield b'{"name":"d","pad":"'
+        yield b"x" * (s.settings.max_request_bytes + 1)
+
+    res = await s.service.post(
+        f"{PREFIX}/artifact", content=chunks(), headers={"Content-Type": "application/json"}
+    )
+    assert res.status_code == 413
+
+
+async def test_a_non_uuid_session_header_is_a_400(stack):
+    s = stack
+    res = await s.service.post(
+        f"{PREFIX}/post", json={"text": "hi"}, headers={"X-Orch-Session": "not-a-uuid"}
+    )
+    assert res.status_code == 400

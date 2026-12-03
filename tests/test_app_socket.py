@@ -61,3 +61,19 @@ async def test_operations_need_a_ready_connection(served):
     await owui.handshake(client)
     await owui.ready(client)
     assert (await link.request("get_me"))["id"]
+
+
+async def test_a_connect_without_a_token_never_overwrites_a_stored_identity(served):
+    _, owui, server = served
+    first = await owui.connect(server.port)
+    assert (await owui.handshake(first))["status"] == 200
+    token, installation = owui.connection_token, owui.installation_id
+    await first.disconnect()
+
+    intruder = await owui.connect(server.port)
+    assert (await owui.handshake(intruder))["status"] != 200
+    await intruder.disconnect()
+
+    again = await owui.connect(server.port)
+    reply = await owui.handshake(again, token)
+    assert reply["status"] == 200 and owui.installation_id == installation
