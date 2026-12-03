@@ -43,3 +43,30 @@ A bad or missing variable makes the process exit with code 78 and one line per v
 | `OWUI_MAX_BUNDLE_BYTES` | `8388608` | largest bundle or attachment |
 | `OWUI_POLL_SECONDS` | `15` | list_messages polling backstop interval |
 | `OWUI_HTTP_HOST`, `OWUI_HTTP_PORT`, `OWUI_LOG_LEVEL`, `OWUI_SHUTDOWN_GRACE_SECONDS` | see agents-common | common settings |
+
+## API
+
+Service listener (orchestrator relay; `Authorization: Bearer <relay token>`, session from `X-Orch-Session`; the channel is ensured on first use), base `/openwebui/v1`:
+
+| Route | Body / query | Result |
+|---|---|---|
+| `POST /post` | `text`, `buttons[]`, `embeds[]`, `reply_to_id` | `{message_id, etag}` |
+| `POST /update` | `message_id`, optional `text`, `buttons`, `embeds` (omitted keep their value; own messages in the session channel only) | `{message_id, etag}` |
+| `GET /read` | `limit` (1..100), `before` | `{messages[], next_cursor}` |
+| `POST /buttons` | `message_id`, `buttons[]` (`label`, `action_id` or `url`, `context`) | `{message_id, etag}` |
+| `POST /attach` | `name`, `text` or `base64`, `content_type`, `message` | `{version, url, message_id}` (download link posted) |
+| `POST /artifact` | `name`, `files[]` (`path`, `text` or `base64`), `entry`, `title`, `announce` | `{version, url, message_id?}` |
+| `POST /channel` | none | `{channel_id, url}` |
+
+Web listener (behind the oauth2-proxy sidecar, user from `X-Forwarded-Email`): `GET /openwebui/api/sessions/{id}/channel` returns `{url}`, creating the channel and adding the user on first call (`409 user_unknown` when the user never signed in to Open WebUI). Artifacts listener: `GET /a/<token>/<version>/<path>`. App listener: Socket.IO on `/socket.io`. Probes `GET /healthz`, `GET /readyz` on every listener.
+
+Users' messages and button presses in a session channel go to `POST /api/v1/sessions/{id}/messages` of the orchestrator (`from_user: true`), deduplicated by Open WebUI message id; events are best effort, so every channel is also polled.
+
+## Registering the App in Open WebUI
+
+Open WebUI needs `ENABLE_APPS=true`, `ENABLE_CHANNELS=true`, `ENABLE_API_KEYS=true`, a stable `WEBUI_SECRET_KEY` and, for an in-cluster http `OWUI_APP_URL`, its origin in `APP_ALLOWED_PRIVATE_ORIGINS`.
+
+1. Create the bot service user (an ordinary account) and an `sk-` API key for it; set it as `OWUI_BOT_TOKEN`.
+2. Generate the App identity: `openssl genpkey -algorithm ed25519` into `OWUI_SIGNING_KEY`, and a random `OWUI_APP_API_KEY`.
+3. Automatic: set `OWUI_ADMIN_TOKEN` (an admin `sk-` key); at startup the connector lists the Apps, creates the one with slug `OWUI_APP_SLUG` when missing (scopes `channels:read`, `channels:messages:read`, `channels:messages:write`, read access for all users) and connects it unless already connected. Idempotent; it keeps trying until Open WebUI answers.
+4. Manual: Admin Settings, Apps, add an App with the app URL, API key and the manifest above, grant the three scopes, then Connect. The connector must be running first.
